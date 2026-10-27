@@ -20,13 +20,21 @@ cursor.execute("""CREATE TABLE items
                    quantity INT NOT NULL,
                    price DECIMAL(10,2) NOT NULL);
                """)
+cursor.execute("""CREATE TABLE cart
+                  (cart_id INT AUTO_INCREMENT PRIMARY KEY,
+                   product_id INT,
+                   name VARCHAR(100) NOT NULL,
+                   quantity INT NOT NULL,
+                   price DECIMAL(10,2) NOT NULL,
+                   FOREIGN KEY (product_id) REFERENCES items(product_id));
+               """)
 preset_items=[("Wireless Mouse", 50, 799.00),
     ("Mechanical Keyboard", 25, 2499.00),
     ("Gaming Headset", 30, 1899.00),
     ("Full HD Monitor", 15, 8500.00),
     ("USB-C Hub", 100, 1249.00)]
-for item in preset_items:
-    cursor.execute("INSERT INTO items (name, quantity, price) VALUES (%s, %s, %s)",item)
+for i in preset_items:
+    cursor.execute("INSERT INTO items (name, quantity, price) VALUES (%s, %s, %s)",i)
 con.commit()
 
 def exit_program():
@@ -126,11 +134,11 @@ def main():
         elif n==1:
             inv()
         elif n==2:
-            viewCart()
+            view_cart()
         elif n==3:
-            addItem()
+            add_item()
         elif n==4:
-            removeItem()
+            remove_item()
         elif n==5:
             checkout()
         else:
@@ -138,34 +146,113 @@ def main():
             continue
 
 def inv():
-    print("-"*21,"MARKETPLACE","-"*21)
+    print("-"*22,"MARKETPLACE","-"*22)
     cursor.execute("SELECT * FROM items")
     items = cursor.fetchall()
-    print(f"{'ID':<5} | {'Product Name':<25} | {'Qty':<8} | {'Price':<10}")
-    print("-"*55)
+    print(f"{'ID':<4} | {'Product Name':<26} | {'Qty':<7} | {'Price':<13}")
+    print("-"*57)
     for row in items:
-        print(f"{row[0]:<5} | {row[1]:<25} | {row[2]:<8} | ₹{row[3]:<10.2f}")
+        print(f"{row[0]:<4} | {row[1]:<26} | {row[2]:<7} | Rs.{row[3]:<10}")
 
-def viewCart():
-    print("-" * 20, "SHOPPING CART", "-" * 20)
+def view_cart():
+    print("-"*22,"SHOPPING CART","-"*22)
+    cursor.execute("SELECT cart_id, name, quantity, price FROM cart")
+    items = cursor.fetchall()
+    print(f"{'Cart ID':<7} | {'Product Name':<25} | {'Qty':<7} | {'Price':<10}")
+    print("-"*59)
+    for row in items:
+        print(f"{row[0]:<7} | {row[1]:<25} | {row[2]:<7} | Rs.{row[3]:<10}")
 
-def addItem():
+def add_item():
     print("--- ADD TO CART ---")
     p_id = input("Enter Product ID of item: ")
-    p_qty = input("Enter Quantity: ")
-    print("Checking stock availability...")
-    print(f"Success! Added {p_qty}x '{p_id}' to your cart.")
+    cursor.execute("SELECT name, quantity, price FROM items WHERE product_id = %s", (p_id,))
+    item = cursor.fetchone()
+    if not item:
+        print("Product ID not found!")
+        input("Press Enter to return to Main Menu...")
+        return
+    p_name, p_stock, p_price = item
+    try:
+        p_qty = int(input(f"Enter Quantity (max: {p_stock}): "))
+        if p_qty<=0:
+            print("Quantity must be greater than 0.")
+            input("Press Enter to return to Main Menu...")
+            return
+        print("Checking stock availability...")
+        if p_stock < p_qty:
+            print(f"Insufficient stock! Only {p_stock} items left in Marketplace.")
+            input("Press Enter to return to Main Menu...")
+            return
+        cursor.execute("INSERT INTO cart (product_id,name,quantity,price) VALUES (%s,%s,%s,%s)",
+                       (p_id,p_name,p_qty,p_price))
+        cursor.execute("UPDATE items SET quantity=quantity-%s WHERE product_id=%s",(p_qty, p_id))
+        con.commit()
+        print(f"Success! Added {p_qty}x '{p_name}' to your cart.")
+    except ValueError:
+        print("Invalid Input!")
+        return
     input("Press Enter to return to Main Menu...")
 
-def removeItem():
+def remove_item():
     print("--- REMOVE ITEM ---")
-    p_id = input("Enter Product ID of item: ")
-    p_qty = input("Enter Quantity: ")
-    print(f"Success! Removed {p_qty}x '{p_id}' from your cart.")
+    c_id = input("Enter Cart ID of item to remove: ")
+    cursor.execute("SELECT product_id, name, quantity FROM cart WHERE cart_id = %s",(c_id,))
+    cart_item = cursor.fetchone()
+    if not cart_item:
+        print("Cart ID not found in your cart.")
+        input("Press Enter to return to Main Menu...")
+        return
+    p_id, p_name, cart_qty = cart_item
+    try:
+        r_qty = int(input(f"Enter Quantity to remove (Max {cart_qty}): "))
+        if r_qty <= 0:
+            print("Quantity must be greater than 0.")
+            input("Press Enter to return to Main Menu...")
+            return
+        if r_qty > cart_qty:
+            print(f"You cannot remove more than what is in your cart ({cart_qty} items).")
+            input("Press Enter to return to Main Menu...")
+            return
+        print("Processing removal and returning stock to Marketplace...")
+        cursor.execute("UPDATE items SET quantity=quantity+%s WHERE product_id = %s",(r_qty, p_id))
+        if r_qty==cart_qty:
+            cursor.execute("DELETE FROM cart WHERE cart_id = %s",(c_id,))
+        else:
+            cursor.execute("UPDATE cart SET quantity=quantity-%s WHERE cart_id = %s",(r_qty, c_id))
+        con.commit()
+        print(f"Success! Removed {r_qty}x '{p_name}' from your cart and returned to stock.")
+    except ValueError:
+        print("Invalid input!")
     input("Press Enter to return to Main Menu...")
 
 def checkout():
-    print("--- FINAL INVOICE ---")
+    cursor.execute("SELECT name, quantity, price FROM cart")
+    cart_items = cursor.fetchall()
+    if not cart_items:
+        print("Your cart is empty!")
+        input("Press Enter to return to Main Menu...")
+        return
+    print("-"*26,"INVOICE","-"*27)
+    print(f"{'Item Name':<25} | {'Qty':<6} | {'Price':<10} | {'Net Price':<12}")
+    print("-"*62)
+    grand_total = 0.0
+    for row in cart_items:
+        p_name, qty, unit_price = row
+        net_price=qty*float(unit_price)
+        grand_total+=net_price
+        print(f"{p_name:<25} | {qty:<6} | Rs.{unit_price:<7.2f} | Rs.{net_price:<9.2f}")
+    print("-"*62)
+    print(f"{'TOTAL AMOUNT TO BE PAID:':<49} Rs.{grand_total:<12.2f}")
+    print("="*62)
+    confirm=input("Confirm payment and place order? (yes/no): ").strip().lower()
+    if confirm=='yes':
+        cursor.execute("TRUNCATE TABLE cart;")
+        con.commit()
+        print("Order placed successfully! Thank you for shopping with us.")
+    else:
+        print("Checkout cancelled. Items remain in your cart.")
+    input("Press Enter to return to Main Menu...")
 
 def admin():
     print("--- ADMIN ACCESS ---")
@@ -202,18 +289,18 @@ def admin():
             inv()
         elif n==2:
             print("--- ADD NEW PRODUCT ---")
-            sudoAddProduct()
+            sudo_add_product()
         elif n==3:
             print("--- UPDATE PRODUCT PRICE ---")
-            sudoUpdatePrice()
+            sudo_update_price()
         elif n==4:
             print("--- RESTOCK INVENTORY ---")
-            sudoRestock()
+            sudo_restock()
         else:
             print("Invalid Input, Try Again...")
             continue
 
-def sudoAddProduct():
+def sudo_add_product():
     p_name = input("Enter new Product Name: ")
     p_qty = input("Enter Initial Stock Quantity: ")
     p_price = input("Enter Product Price: ")
@@ -223,29 +310,52 @@ def sudoAddProduct():
     print(f"Success! Added {p_qty}x '{p_name}' to Marketplace.")
     input("Press Enter to return to Admin Control Panel...")
 
-def sudoUpdatePrice():
-    # add a while loop, to hand the case of wrong p_id
+def sudo_update_price():
     p_id = input("Enter Product ID to update price: ")
-    new_price = input("Enter new price: ")
-    print("Updating Database...")
-    cursor.execute("UPDATE items SET price = %s WHERE product_id = %s",(new_price, p_id))
-    con.commit()
-    cursor.execute("SELECT name FROM items WHERE product_id = %s", (p_id,))
-    result = cursor.fetchone()
-    p_name = result[0]
-    print(f"Success! Price updated for '{p_name}' to Rs.{new_price}")
+    cursor.execute("SELECT product_id, name, price FROM items WHERE product_id = %s",(p_id,))
+    item = cursor.fetchone()
+    if not item:
+        print("Product not found.")
+        input("Press Enter to return to Admin Control Panel...")
+        return
+    p_id, p_name, p_price = item
+    try:
+        new_price = float(input("Enter new price: "))
+        if new_price<0:
+            print("Price cannot be less than 0.")
+            input("Press Enter to return to Main Menu...")
+            return
+        print("Updating Database...")
+        cursor.execute("UPDATE items SET price=%s WHERE product_id=%s",(new_price, p_id))
+        con.commit()
+        print(f"Success! Price updated for '{p_name}' to Rs.{new_price}")
+    except ValueError:
+        print("Invalid Input!")
     input("Press Enter to return to Admin Control Panel...")
 
-def sudoRestock():
+def sudo_restock():
     p_id = input("Enter new Product ID to restock: ")
-    new_qty = input("Enter net stock quantity: ")
-    print("Updating Database...")
-    cursor.execute("UPDATE items SET quantity = %s WHERE product_id = %s",(new_qty, p_id))
-    con.commit()
-    cursor.execute("SELECT name FROM items WHERE product_id = %s", (p_id,))
-    result = cursor.fetchone()
-    p_name = result[0]
-    print(f"Success! Added {new_qty}x '{p_name}' to Marketplace.")
+    cursor.execute("SELECT product_id, name, quantity FROM items WHERE product_id = %s",(p_id,))
+    item = cursor.fetchone()
+    if not item:
+        print("Product not found.")
+        input("Press Enter to return to Admin Control Panel...")
+        return
+    p_id, p_name, p_qty = item
+    try:
+        new_qty = int(input("Enter net stock quantity: "))
+        if new_qty<0:
+            print("Quantity cannot be less than 0.")
+            input("Press Enter to return to Main Menu...")
+            return
+        print("Updating Database...")
+        cursor.execute("UPDATE items SET quantity = %s WHERE product_id = %s",(new_qty, p_id))
+        con.commit()
+        print(f"Success! Added {new_qty}x '{p_name}' to Marketplace.")
+    except ValueError:
+        print("Invalid Input!")
+        input("Press Enter to return to Admin Control Panel...")
+        return
     input("Press Enter to return to Admin Control Panel...")
 
 welcome()
