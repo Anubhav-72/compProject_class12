@@ -1,6 +1,7 @@
 import mysql.connector
 con = mysql.connector.connect(host="localhost", user="root", passwd="root")
 cursor = con.cursor()
+cursor.execute("DROP DATABASE IF EXISTS ecom_db;")
 cursor.execute("CREATE DATABASE ecom_db;")
 cursor.execute("USE ecom_db;")
 cursor.execute("""CREATE TABLE users 
@@ -22,10 +23,12 @@ cursor.execute("""CREATE TABLE items
                """)
 cursor.execute("""CREATE TABLE cart
                   (cart_id INT AUTO_INCREMENT PRIMARY KEY,
+                   user_id INT NOT NULL,
                    product_id INT,
                    name VARCHAR(100) NOT NULL,
                    quantity INT NOT NULL,
                    price DECIMAL(10,2) NOT NULL,
+                   FOREIGN KEY (user_id) REFERENCES users(id),
                    FOREIGN KEY (product_id) REFERENCES items(product_id));
                """)
 preset_items=[("Wireless Mouse", 50, 799.00),
@@ -54,19 +57,19 @@ def welcome():
 """)
         try:
             n = int(input("Enter your choice: "))
-        except:
+        except ValueError:
             print("Invalid Input, Try Again...")
             continue
         if n==0:
             input("Press Enter to Exit Program...")
             exit_program()
         elif n==1:
-            login()
-            main()
+            user_id = login()
+            main(user_id)
         elif n==2:
             signup()
-            login()
-            main()
+            user_id = login()
+            main(user_id)
         elif n==3:
             admin()
         else:
@@ -84,7 +87,7 @@ def login():
         if user:
             print("Login Successful! Welcome back,",username)
             input("Press Enter to continue to Main Menu...")
-            break
+            return user[0]
         else:
             print("Invalid Username or Password")
             input("Try Again...")
@@ -107,13 +110,14 @@ def signup():
         check = input("Re-enter password: ")
         if check == new_pass:
             cursor.execute("INSERT INTO users (username, password) VALUES (%s, %s)",(new_uname, new_pass))
+            con.commit()
             print("Account created successfully!")
             break
         else:
             print("The passwords don't match, Try again...")
             continue
 
-def main():
+def main(user_id):
     while True:
         print("""
 --- Main Menu ---
@@ -126,7 +130,7 @@ def main():
 """)    
         try:
             n = int(input("Enter your choice: "))
-        except:
+        except ValueError:
             print("Invalid Input, Try Again...")
             continue
         if n==0:
@@ -134,13 +138,13 @@ def main():
         elif n==1:
             inv()
         elif n==2:
-            view_cart()
+            view_cart(user_id)
         elif n==3:
-            add_item()
+            add_item(user_id)
         elif n==4:
-            remove_item()
+            remove_item(user_id)
         elif n==5:
-            checkout()
+            checkout(user_id)
         else:
             print("Invalid Input, Try Again...")
             continue
@@ -154,18 +158,23 @@ def inv():
     for row in items:
         print(f"{row[0]:<4} | {row[1]:<26} | {row[2]:<7} | Rs.{row[3]:<10}")
 
-def view_cart():
+def view_cart(user_id):
     print("-"*22,"SHOPPING CART","-"*22)
-    cursor.execute("SELECT cart_id, name, quantity, price FROM cart")
+    cursor.execute("SELECT cart_id, name, quantity, price FROM cart WHERE user_id = %s", (user_id,))
     items = cursor.fetchall()
     print(f"{'Cart ID':<7} | {'Product Name':<25} | {'Qty':<7} | {'Price':<10}")
     print("-"*59)
     for row in items:
         print(f"{row[0]:<7} | {row[1]:<25} | {row[2]:<7} | Rs.{row[3]:<10}")
 
-def add_item():
+def add_item(user_id):
     print("--- ADD TO CART ---")
-    p_id = input("Enter Product ID of item: ")
+    try:
+        p_id = int(input("Enter Product ID of item: "))
+    except ValueError:
+        print("Invalid Product ID! Please enter a whole number.")
+        input("Press Enter to return to Main Menu...")
+        return
     cursor.execute("SELECT name, quantity, price FROM items WHERE product_id = %s", (p_id,))
     item = cursor.fetchone()
     if not item:
@@ -184,8 +193,8 @@ def add_item():
             print(f"Insufficient stock! Only {p_stock} items left in Marketplace.")
             input("Press Enter to return to Main Menu...")
             return
-        cursor.execute("INSERT INTO cart (product_id,name,quantity,price) VALUES (%s,%s,%s,%s)",
-                       (p_id,p_name,p_qty,p_price))
+        cursor.execute("INSERT INTO cart (user_id, product_id, name, quantity, price) VALUES (%s,%s,%s,%s,%s)",
+                       (user_id, p_id, p_name, p_qty, p_price))
         cursor.execute("UPDATE items SET quantity=quantity-%s WHERE product_id=%s",(p_qty, p_id))
         con.commit()
         print(f"Success! Added {p_qty}x '{p_name}' to your cart.")
@@ -194,10 +203,15 @@ def add_item():
         return
     input("Press Enter to return to Main Menu...")
 
-def remove_item():
+def remove_item(user_id):
     print("--- REMOVE ITEM ---")
-    c_id = input("Enter Cart ID of item to remove: ")
-    cursor.execute("SELECT product_id, name, quantity FROM cart WHERE cart_id = %s",(c_id,))
+    try:
+        c_id = int(input("Enter Cart ID of item to remove: "))
+    except ValueError:
+        print("Invalid Cart ID! Please enter a whole number.")
+        input("Press Enter to return to Main Menu...")
+        return
+    cursor.execute("SELECT product_id, name, quantity FROM cart WHERE cart_id = %s AND user_id = %s",(c_id, user_id))
     cart_item = cursor.fetchone()
     if not cart_item:
         print("Cart ID not found in your cart.")
@@ -217,17 +231,17 @@ def remove_item():
         print("Processing removal and returning stock to Marketplace...")
         cursor.execute("UPDATE items SET quantity=quantity+%s WHERE product_id = %s",(r_qty, p_id))
         if r_qty==cart_qty:
-            cursor.execute("DELETE FROM cart WHERE cart_id = %s",(c_id,))
+            cursor.execute("DELETE FROM cart WHERE cart_id = %s AND user_id = %s",(c_id, user_id))
         else:
-            cursor.execute("UPDATE cart SET quantity=quantity-%s WHERE cart_id = %s",(r_qty, c_id))
+            cursor.execute("UPDATE cart SET quantity=quantity-%s WHERE cart_id = %s AND user_id = %s",(r_qty, c_id, user_id))
         con.commit()
         print(f"Success! Removed {r_qty}x '{p_name}' from your cart and returned to stock.")
     except ValueError:
         print("Invalid input!")
     input("Press Enter to return to Main Menu...")
 
-def checkout():
-    cursor.execute("SELECT name, quantity, price FROM cart")
+def checkout(user_id):
+    cursor.execute("SELECT name, quantity, price FROM cart WHERE user_id = %s", (user_id,))
     cart_items = cursor.fetchall()
     if not cart_items:
         print("Your cart is empty!")
@@ -247,7 +261,7 @@ def checkout():
     print("="*62)
     confirm=input("Confirm payment and place order? (yes/no): ").strip().lower()
     if confirm=='yes':
-        cursor.execute("TRUNCATE TABLE cart;")
+        cursor.execute("DELETE FROM cart WHERE user_id = %s", (user_id,))
         con.commit()
         print("Order placed successfully! Thank you for shopping with us.")
     else:
@@ -280,7 +294,7 @@ def admin():
 """)
         try:
             n = int(input("Enter your choice: "))
-        except:
+        except ValueError:
             print("Invalid Input, Try Again...")
             continue
         if n==0:
@@ -302,8 +316,21 @@ def admin():
 
 def sudo_add_product():
     p_name = input("Enter new Product Name: ")
-    p_qty = input("Enter Initial Stock Quantity: ")
-    p_price = input("Enter Product Price: ")
+    try:
+        p_qty = int(input("Enter Initial Stock Quantity: "))
+        p_price = float(input("Enter Product Price: "))
+    except ValueError:
+        print("Invalid input! Quantity must be a whole number and price must be numeric.")
+        input("Press Enter to return to Admin Control Panel...")
+        return
+    if p_qty < 0:
+        print("Quantity cannot be less than 0.")
+        input("Press Enter to return to Admin Control Panel...")
+        return
+    if p_price < 0:
+        print("Price cannot be less than 0.")
+        input("Press Enter to return to Admin Control Panel...")
+        return
     print("Adding to Database...")
     cursor.execute("INSERT INTO items (name, quantity, price) VALUES (%s, %s, %s)",(p_name, p_qty, p_price))
     con.commit()
@@ -311,7 +338,12 @@ def sudo_add_product():
     input("Press Enter to return to Admin Control Panel...")
 
 def sudo_update_price():
-    p_id = input("Enter Product ID to update price: ")
+    try:
+        p_id = int(input("Enter Product ID to update price: "))
+    except ValueError:
+        print("Invalid Product ID! Please enter a whole number.")
+        input("Press Enter to return to Admin Control Panel...")
+        return
     cursor.execute("SELECT product_id, name, price FROM items WHERE product_id = %s",(p_id,))
     item = cursor.fetchone()
     if not item:
@@ -334,7 +366,12 @@ def sudo_update_price():
     input("Press Enter to return to Admin Control Panel...")
 
 def sudo_restock():
-    p_id = input("Enter new Product ID to restock: ")
+    try:
+        p_id = int(input("Enter new Product ID to restock: "))
+    except ValueError:
+        print("Invalid Product ID! Please enter a whole number.")
+        input("Press Enter to return to Admin Control Panel...")
+        return
     cursor.execute("SELECT product_id, name, quantity FROM items WHERE product_id = %s",(p_id,))
     item = cursor.fetchone()
     if not item:
@@ -351,7 +388,7 @@ def sudo_restock():
         print("Updating Database...")
         cursor.execute("UPDATE items SET quantity = %s WHERE product_id = %s",(new_qty, p_id))
         con.commit()
-        print(f"Success! Added {new_qty}x '{p_name}' to Marketplace.")
+        print(f"Success! Stock quantity for '{p_name}' has been updated to {new_qty}.")
     except ValueError:
         print("Invalid Input!")
         input("Press Enter to return to Admin Control Panel...")
