@@ -48,13 +48,11 @@ def exit_program():
 
 def welcome():
     while True:
-        print("""
---- WELCOME ---
-0. Exit
-1. Login
-2. Sign up
-3. Admin Access
-""")
+        print("---WELCOME---")
+        print("0. Exit")
+        print("1. Login")
+        print("2. Sign up")
+        print("3. Admin Access")
         try:
             n = int(input("Enter your choice: "))
         except ValueError:
@@ -119,15 +117,13 @@ def signup():
 
 def main(user_id):
     while True:
-        print("""
---- Main Menu ---
-0. Logout
-1. View Marketplace
-2. View Cart
-3. Add Item to Cart
-4. Remove Item from Cart
-5. Checkout & Invoice
-""")    
+        print("---MAIN MENU---")
+        print("0. Logout")
+        print("1. View Marketplace")
+        print("2. View Cart")
+        print("3. Add Item to Cart")
+        print("4. Remove Item from Cart")
+        print("5. Checkout & Invoice")
         try:
             n = int(input("Enter your choice: "))
         except ValueError:
@@ -153,19 +149,19 @@ def inv():
     print("-"*22,"MARKETPLACE","-"*22)
     cursor.execute("SELECT * FROM items")
     items = cursor.fetchall()
-    print(f"{'ID':<4} | {'Product Name':<26} | {'Qty':<7} | {'Price':<13}")
+    print("{:<4} | {:<26} | {:<7} | {:<13}".format('ID', 'Product Name', 'Qty', 'Price'))
     print("-"*57)
     for row in items:
-        print(f"{row[0]:<4} | {row[1]:<26} | {row[2]:<7} | Rs.{row[3]:<10}")
+        print("{:<4} | {:<26} | {:<7} | Rs.{:<10}".format(row[0], row[1], row[2], row[3]))
 
 def view_cart(user_id):
     print("-"*22,"SHOPPING CART","-"*22)
     cursor.execute("SELECT cart_id, name, quantity, price FROM cart WHERE user_id = %s", (user_id,))
     items = cursor.fetchall()
-    print(f"{'Cart ID':<7} | {'Product Name':<25} | {'Qty':<7} | {'Price':<10}")
+    print("{:<7} | {:<25} | {:<7} | {:<10}".format('Cart ID', 'Product Name', 'Qty', 'Price'))
     print("-"*59)
     for row in items:
-        print(f"{row[0]:<7} | {row[1]:<25} | {row[2]:<7} | Rs.{row[3]:<10}")
+        print("{:<7} | {:<25} | {:<7} | Rs.{:<10}".format(row[0], row[1], row[2], row[3]))
 
 def add_item(user_id):
     print("--- ADD TO CART ---")
@@ -248,16 +244,16 @@ def checkout(user_id):
         input("Press Enter to return to Main Menu...")
         return
     print("-"*26,"INVOICE","-"*27)
-    print(f"{'Item Name':<25} | {'Qty':<6} | {'Price':<10} | {'Net Price':<12}")
+    print("{:<25} | {:<6} | {:<10} | {:<12}".format('Item Name', 'Qty', 'Price', 'Net Price'))
     print("-"*62)
     grand_total = 0.0
     for row in cart_items:
         p_name, qty, unit_price = row
         net_price=qty*float(unit_price)
         grand_total+=net_price
-        print(f"{p_name:<25} | {qty:<6} | Rs.{unit_price:<7.2f} | Rs.{net_price:<9.2f}")
+        print("{:<25} | {:<6} | Rs.{:<7.2f} | Rs.{:<9.2f}".format(p_name, qty, unit_price, net_price))
     print("-"*62)
-    print(f"{'TOTAL AMOUNT TO BE PAID:':<49} Rs.{grand_total:<12.2f}")
+    print("{:<49} Rs.{:<12.2f}".format('TOTAL AMOUNT TO BE PAID:', grand_total))
     print("="*62)
     confirm=input("Confirm payment and place order? (yes/no): ").strip().lower()
     if confirm=='yes':
@@ -284,14 +280,12 @@ def admin():
             input("Press Enter to try again...")
             continue
     while True:
-        print("""
---- Admin Control Panel ---
-0. Log Out (Exit Admin Mode)
-1. View Inventory Stock
-2. Add New Product to Market
-3. Update Product Price
-4. Restock Existing Product Quantity
-""")
+        print("---ADMIN CONTROL PANEL---")
+        print("0. Log Out (Exit Admin Mode)")
+        print("1. View Inventory Stock")
+        print("2. Add New Product to Market")
+        print("3. Update Product Price")
+        print("4. Restock Existing Product Quantity")
         try:
             n = int(input("Enter your choice: "))
         except ValueError:
