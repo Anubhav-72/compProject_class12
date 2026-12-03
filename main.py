@@ -4,34 +4,30 @@ cursor = con.cursor()
 cursor.execute("DROP DATABASE IF EXISTS ecom_db;")
 cursor.execute("CREATE DATABASE ecom_db;")
 cursor.execute("USE ecom_db;")
-cursor.execute("""CREATE TABLE users 
-                  (id INT AUTO_INCREMENT PRIMARY KEY, 
+cursor.execute("""CREATE TABLE users( 
+                   id INT AUTO_INCREMENT PRIMARY KEY, 
                    username VARCHAR(255), 
-                   password VARCHAR(255));
-               """)
-cursor.execute("""CREATE TABLE sudo 
-                  (id INT AUTO_INCREMENT PRIMARY KEY, 
+                   password VARCHAR(255));""")
+cursor.execute("""CREATE TABLE sudo( 
+                   id INT AUTO_INCREMENT PRIMARY KEY, 
                    sudo_username VARCHAR(255), 
-                   sudo_password VARCHAR(255));
-               """)
+                   sudo_password VARCHAR(255));""")
 query="INSERT INTO sudo (sudo_username, sudo_password) VALUES (%s, %s)"
 cursor.execute(query, ("sudo", "sudo"))
-cursor.execute("""CREATE TABLE items
-                  (product_id INT AUTO_INCREMENT PRIMARY KEY,
+cursor.execute("""CREATE TABLE items(
+                   product_id INT AUTO_INCREMENT PRIMARY KEY,
                    name VARCHAR(100) NOT NULL,
                    quantity INT NOT NULL,
-                   price DECIMAL(10,2) NOT NULL);
-               """)
-cursor.execute("""CREATE TABLE cart
-                  (cart_id INT AUTO_INCREMENT PRIMARY KEY,
+                   price DECIMAL(10,2) NOT NULL);""")
+cursor.execute("""CREATE TABLE cart(
+                   cart_id INT AUTO_INCREMENT PRIMARY KEY,
                    user_id INT NOT NULL,
                    product_id INT,
                    name VARCHAR(100) NOT NULL,
                    quantity INT NOT NULL,
                    price DECIMAL(10,2) NOT NULL,
                    FOREIGN KEY (user_id) REFERENCES users(id),
-                   FOREIGN KEY (product_id) REFERENCES items(product_id));
-               """)
+                   FOREIGN KEY (product_id) REFERENCES items(product_id));""")
 preset_items=[("Wireless Mouse", 50, 799.00),
     ("Mechanical Keyboard", 25, 2499.00),
     ("Bluetooth Speaker", 35, 1599.00),
@@ -51,7 +47,7 @@ def exit_program():
 
 def welcome():
     while True:
-        print("---WELCOME---")
+        print("--- WELCOME ---")
         print("0. Exit")
         print("1. Login")
         print("2. Sign up")
@@ -123,7 +119,7 @@ def signup():
 
 def main(user_id):
     while True:
-        print("---MAIN MENU---")
+        print("--- MAIN MENU ---")
         print("0. Logout")
         print("1. View Marketplace")
         print("2. View Cart")
@@ -296,7 +292,7 @@ def admin():
             input("Press Enter to try again...")
             continue
     while True:
-        print("---ADMIN CONTROL PANEL---")
+        print("--- ADMIN CONTROL PANEL ---")
         print("0. Log Out (Exit Admin Mode)")
         print("1. View Inventory Stock")
         print("2. Add New Product to Market")
